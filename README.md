@@ -1,6 +1,6 @@
-# Case Study 5: Bias Audit of a Hiring Algorithm
+# Case Study 5: Bias Audit of a Hiring/Loan Algorithm
 
-Audit of a hiring classifier for gender bias using IBM AI Fairness 360, with mitigation (reweighing and post-processing) and SHAP explanations.
+Audit of an approval classifier for gender bias using IBM AI Fairness 360. It measures Demographic Parity and Equalized Odds, reduces bias with reweighing and Equalized Odds post-processing, and explains individual decisions with SHAP.
 
 **To run it, see [SETUP_VSCODE.md](SETUP_VSCODE.md).**
 
@@ -8,22 +8,22 @@ Audit of a hiring classifier for gender bias using IBM AI Fairness 360, with mit
 
 | Path | Contents |
 |---|---|
-| `bias_audit.ipynb` | The whole project: code, results, graphs, conclusions |
+| `bias_audit.ipynb` | The whole project: code, results, graphs |
 | `SETUP_VSCODE.md` | How to run it in VS Code |
 | `VIVA_NOTES.md` | Explanation and likely questions |
-| `data/` | Dataset |
-| `figures/`, `results/` | Graphs and metrics saved by the notebook |
+| `figures/` | Graphs saved by the notebook |
 
-## Dataset
+## Data
 
-[Utrecht Fairness Recruitment Dataset](https://www.kaggle.com/datasets/ictinstitute/utrecht-fairness-recruitment-dataset) by ICT Institute, from Kaggle, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) (Burda, P. and Van Otterloo, S., "Fairness definitions explained and illustrated with examples", https://doi.org/10.54822/PASR6281). It is synthetic data. The audit uses Company B, female and male applicants (981 rows).
+A synthetic 10,000-row loan dataset generated inside the notebook (no download needed). It has two built-in problems for the audit to find: historical bias against women in the approval labels, and a proxy feature (`industry_sector`) correlated with gender. `gender` is not used to train the model.
 
 ## Results
 
-| Model | Accuracy | Demographic Parity diff | Equalized Odds diff |
-|---|---|---|---|
-| Baseline | 0.871 | -0.291 | 0.332 |
-| Reweighing | 0.854 | -0.136 | 0.123 |
-| Equalized Odds post-processing | 0.810 | -0.116 | 0.179 |
+| Stage | Statistical Parity Diff | Disparate Impact | Equal Opportunity Diff | Average Odds Diff |
+|---|---|---|---|---|
+| Historical labels | -0.194 | 0.621 | - | - |
+| Baseline model | -0.043 | 0.883 | 0.046 | 0.027 |
+| + Reweighing | -0.015 | 0.957 | 0.057 | 0.052 |
+| + Equalized Odds post-processing | -0.041 | 0.887 | 0.096 | 0.036 |
 
-Differences are female minus male; closer to 0 is fairer. Bias is reduced, not removed.
+Reweighing improves demographic parity but worsens equalized odds; post-processing does the reverse. The two goals pull against each other.

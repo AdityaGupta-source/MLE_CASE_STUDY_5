@@ -2,6 +2,4 @@
 __pycache__/
 .ipynb_checkpoints/
 .claude/
-# not used by the project
-data/2025-fairness-recruitment-dataset.csv
 *.zip

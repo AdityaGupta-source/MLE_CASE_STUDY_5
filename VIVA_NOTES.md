@@ -2,60 +2,50 @@
 
 ## 30-second summary
 
-"We audited a hiring classifier for gender bias. On Company B's data, 14% of women and 45% of men were hired. A logistic regression learned this gap. We measured it with AI Fairness 360, reduced it with reweighing and post-processing, and explained individual decisions with SHAP. Reweighing gave the best balance: the Equalized Odds gap fell from 0.33 to 0.12 while accuracy only fell from 87% to 85%."
+"We audited a loan-approval classifier for gender bias using AI Fairness 360. The historical approvals were biased: 32% of women and 52% of men were approved. A logistic regression trained without the gender column was less biased, but a proxy feature, industry sector, still leaked some of it. Reweighing brought Demographic Parity close to fair, while Equalized Odds post-processing improved Equalized Odds instead. We then used SHAP to explain individual decisions."
 
 ## Key terms
 
-**Protected attribute:** the characteristic we check for unfairness (gender). *Privileged* group: male. *Unprivileged* group: female.
+**Protected attribute:** gender. *Privileged* group: male (1). *Unprivileged*: female (0). Differences are female minus male, so 0 is fair.
 
-**Demographic Parity:** both groups should be selected at the same rate.
-`P(hired | female) - P(hired | male)`, ideal 0. It ignores whether the person was qualified.
+**Demographic Parity:** both groups approved at the same rate.
+- Statistical Parity Difference: `P(approved | female) - P(approved | male)`, ideal 0
+- Disparate Impact: the ratio of the two rates, ideal 1; below 0.8 fails the "four-fifths rule"
 
-**Disparate Impact:** the ratio of those rates, ideal 1. Below 0.8 is a warning sign (the "four-fifths rule").
+**Equalized Odds:** both groups have the same True Positive Rate and False Positive Rate.
+- Equal Opportunity Difference: the TPR gap, ideal 0
+- Average Odds Difference: the average of the TPR gap and the FPR gap, ideal 0
 
-**Equalized Odds:** both groups should have the same
-- True Positive Rate: of those who should be hired, how many are hired
-- False Positive Rate: of those who should not be hired, how many are hired
+**Fairness through unawareness:** leaving the protected attribute out of the model. It is not enough, because proxy features carry the same information.
 
-We report `max(|TPR gap|, |FPR gap|)`, ideal 0.
-
-## The two techniques
+## The techniques
 
 | Technique | Stage | How it works |
 |---|---|---|
-| Reweighing | Before training | Weight = P(group) x P(label) / P(group, label). Hired women get weight 2.22, hired men 0.68 |
-| Equalized Odds post-processing | After training | Solves a linear program for probabilities of flipping predictions so TPR and FPR match |
+| Reweighing | Before training | Gives each (group, label) combination a sample weight so group and label become independent. No rows are changed or relabelled |
+| Equalized Odds post-processing | After training | Learns group-specific rules, with some randomization, so TPR and FPR match. Needs no retraining, so it suits a vendor model you cannot change. Fitted on one half of the test set and evaluated on the other half |
 
 ## SHAP
 
-- Based on Shapley values from game theory: each feature gets a fair share of the prediction.
-- `base value + sum of SHAP values = model output` (log-odds). Above 0 means hire.
-- In a waterfall plot, red pushes towards hire and blue towards reject.
-- We used `LinearExplainer`, which suits logistic regression.
-- One-hot columns (for example each sport) are added back into one feature. This is valid because SHAP values are additive.
-
-**Example (Applicant A, a woman):** the baseline rejects her at 47% probability. Languages (+1.87), grade (+0.71) and master's degree (+0.62) helped; playing chess (-0.73) and an exact-science study (-0.55) hurt. Chess players in this data are 90% women. The reweighed model hires her at 80%.
+- Splits one prediction into a contribution from each feature. The contributions add up to the model output.
+- `LinearExplainer` is exact for logistic regression. We explain the reweighed model.
+- Applicant #9003 was denied (39% approval probability): late payments (-0.27) and income (-0.08) pushed towards denial, credit score (+0.27) and debt-to-income (+0.24) pushed towards approval.
+- Matched pair: two applicants with identical finances, differing only in `industry_sector`, get approval probabilities of 0.425 and 0.412. That gap is the proxy at work.
 
 ## Likely questions
 
-**Why logistic regression?** It is simple, works with sample weights, and its SHAP values are easy to interpret.
+**Why synthetic data?** It lets us plant a known bias so we can check the audit finds it, and it needs no download. The code is the same for real data: replace the data-generating cell with a DataFrame.
 
-**Why not just remove the gender column?** Other features such as languages, debate club and sport differ by gender, so they can act as proxies for it.
+**Why is the baseline less biased than the labels?** Credit score, income and the other legitimate features predict approval better than gender did, so the model partly ignores the bias in the labels.
 
-**Why only Company B?** It has the largest gap, so it is the clearest case to audit.
+**Why does Equal Opportunity / Average Odds get worse after reweighing?** Demographic Parity and Equalized Odds cannot generally both be satisfied when group base rates differ, so improving one can hurt the other. Which one to prioritize is a policy decision.
 
-**Why drop gender "other"?** Too few applicants to estimate TPR and FPR reliably. It is a limitation.
+**When use pre- vs post-processing?** Pre-processing (reweighing) when you can retrain and want an audit-friendly fix. Post-processing when the model is frozen or belongs to a vendor.
 
-**How did you avoid data leakage?** The post-processor was fitted on cross-validated predictions of the training data. The test set was used only for evaluation.
+**Is the final model fair?** It is fairer, not perfectly fair. The proxy feature still has a small effect (mean |SHAP| 0.027).
 
-**Would another split give the same numbers?** No. The test set is only about 300 people, so the numbers change with the split.
+**What does the matched-pair test show?** That "we do not use gender" is not the same as "our model is fair".
 
-**Can Demographic Parity and Equalized Odds both be perfect?** Generally not when the base rates differ between groups, as they do here.
+**What is the real root cause?** The biased historical labels. Model-side fixes treat the symptoms; the approval process itself needs review.
 
-**Which method would you recommend?** Reweighing: it had the smaller Equalized Odds gap and lost less accuracy.
-
-**Is the final model fair?** No. It is fairer. Disparate impact with reweighing is 0.59, still below 0.8.
-
-**Any concern about reweighing here?** Yes. Gender is still an input, and the reweighed model adds points for being female (+0.73). That is explicit use of gender, which may not be legal in real hiring.
-
-**Is Equalized Odds trustworthy here?** Only partly. The "true" labels are past hiring decisions, which are themselves biased.
+**Any limitations?** Synthetic data, one random split, and a single protected attribute. The post-processing figures come from only half of the test set (about 1,500 people).
