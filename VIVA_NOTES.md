@@ -2,7 +2,7 @@
 
 ## 30-second summary
 
-"We audited a hiring classifier for gender bias. On Company B's data, 14% of women and 45% of men were hired. A logistic regression learned this gap. We measured it with AI Fairness 360, reduced it with reweighing and post-processing, and explained individual decisions with SHAP. Reweighing gave the best balance: the Equalized Odds gap fell from 0.24 to 0.11 while accuracy only fell from 88% to 86%."
+"We audited a hiring classifier for gender bias. On Company B's data, 14% of women and 45% of men were hired. A logistic regression learned this gap. We measured it with AI Fairness 360, reduced it with reweighing and post-processing, and explained individual decisions with SHAP. Reweighing gave the best balance: the Equalized Odds gap fell from 0.33 to 0.12 while accuracy only fell from 87% to 85%."
 
 ## Key terms
 
@@ -19,13 +19,12 @@
 
 We report `max(|TPR gap|, |FPR gap|)`, ideal 0.
 
-## The three techniques
+## The two techniques
 
 | Technique | Stage | How it works |
 |---|---|---|
 | Reweighing | Before training | Weight = P(group) x P(label) / P(group, label). Hired women get weight 2.22, hired men 0.68 |
 | Equalized Odds post-processing | After training | Solves a linear program for probabilities of flipping predictions so TPR and FPR match |
-| Reject Option Classification | After training | Near the decision boundary, gives the favourable outcome to the unprivileged group |
 
 ## SHAP
 
@@ -39,24 +38,24 @@ We report `max(|TPR gap|, |FPR gap|)`, ideal 0.
 
 ## Likely questions
 
-**Why logistic regression?** It is simple, works with sample weights, and its SHAP values are easy to interpret. The focus is fairness, not squeezing out accuracy.
+**Why logistic regression?** It is simple, works with sample weights, and its SHAP values are easy to interpret.
 
-**Why not just remove the gender column?** We tried: the gap barely changed (-0.291 to -0.285). Other features are proxies for gender.
+**Why not just remove the gender column?** Other features such as languages, debate club and sport differ by gender, so they can act as proxies for it.
 
-**Why only Company B?** It has the largest gap, so it is the clearest case to audit. The first chart shows all four companies.
+**Why only Company B?** It has the largest gap, so it is the clearest case to audit.
 
 **Why drop gender "other"?** Too few applicants to estimate TPR and FPR reliably. It is a limitation.
 
-**Why 20 splits?** The test set is only about 300 people, so one split can mislead. On the single split Reject Option has a parity gap of almost 0, but its average is -0.05.
+**How did you avoid data leakage?** The post-processor was fitted on cross-validated predictions of the training data. The test set was used only for evaluation.
 
-**How did you avoid data leakage?** Post-processors were fitted on cross-validated predictions of the training data. The test set was used only for evaluation.
+**Would another split give the same numbers?** No. The test set is only about 300 people, so the numbers change with the split.
 
-**Can Demographic Parity and Equalized Odds both be perfect?** Generally not when the base rates in the data differ between groups, as they do here.
+**Can Demographic Parity and Equalized Odds both be perfect?** Generally not when the base rates differ between groups, as they do here.
 
-**Which method would you recommend?** Reweighing, as the best trade-off. If the rule is the 80% threshold, only Reject Option met it on average.
+**Which method would you recommend?** Reweighing: it had the smaller Equalized Odds gap and lost less accuracy.
 
-**Is the final model fair?** No. It is fairer. Disparate impact with reweighing is 0.50, still well below 0.8.
+**Is the final model fair?** No. It is fairer. Disparate impact with reweighing is 0.59, still below 0.8.
 
-**Any concern about reweighing here?** Yes. Gender is still an input, and the reweighed model adds points for being female (+0.73) to offset the proxies. That is explicit use of gender, which may not be legal in real hiring.
+**Any concern about reweighing here?** Yes. Gender is still an input, and the reweighed model adds points for being female (+0.73). That is explicit use of gender, which may not be legal in real hiring.
 
 **Is Equalized Odds trustworthy here?** Only partly. The "true" labels are past hiring decisions, which are themselves biased.
