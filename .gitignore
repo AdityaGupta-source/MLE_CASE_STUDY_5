@@ -4,3 +4,4 @@ __pycache__/
 .claude/
 # not used by the project
 data/2025-fairness-recruitment-dataset.csv
+*.zip
